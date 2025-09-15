@@ -310,6 +310,64 @@ class ElectrumServerService(HTTPIndexService):
         return tweaks
 
 
+class SilentPayIndexerHTTPService(HTTPIndexService):
+    """Silent Pay Indexer (Bitshala) HTTP service implementation"""
+    
+    def _build_url(self, block_height: int) -> str:
+        """Build URL for the Silent Pay Indexer endpoint"""
+        base = self.config.endpoint.rstrip('/')
+        return f"{base}/transactions/height/{block_height}"
+    
+    def _normalize_response(self, raw_response: Any, block_height: int) -> List[TweakData]:
+        """Normalize Silent Pay Indexer response format
+        
+        Per BIP-352, each OUTPUT is a separate silent payment UTXO with its own tweak.
+        The transaction-level scanTweak is used to derive individual output tweaks.
+        We extract one TweakData per output, using the transaction's scanTweak.
+        """
+        tweaks: List[TweakData] = []
+
+        # Expected response format: { transactions: [ { id, blockHeight, blockHash, scanTweak, outputs: [...] }, ... ] }
+        if isinstance(raw_response, dict) and isinstance(raw_response.get('transactions'), list):
+            txs = raw_response['transactions']
+            for tx in txs:
+                if not isinstance(tx, dict):
+                    continue
+                    
+                # Get scanTweak - handle both scanTweak and scantweak field names
+                scan_tweak = tx.get('scanTweak')
+                txid = tx.get('id', '')
+                
+                # Process each output as a separate tweak
+                # Each output is a distinct silent payment UTXO
+                outputs = tx.get('outputs') or []
+                if isinstance(scan_tweak, str) and scan_tweak and outputs:
+                    for output in outputs:
+                        if not isinstance(output, dict):
+                            continue
+                        
+                        # Each output gets the transaction's scanTweak
+                        # The vout identifies which output in the transaction
+                        tweaks.append(
+                            TweakData(
+                                tweak_hash=scan_tweak,
+                                block_height=block_height,
+                                transaction_id=output.get('transactionId', txid),
+                                output_index=output.get('vout', 0),
+                                raw_data={
+                                    'pubKey': output.get('pubKey', ''),
+                                    'value': output.get('value', 0),
+                                    'isSpent': output.get('isSpent', False),
+                                    'source': 'silent_pay_indexer_output',
+                                    'block_hash': tx.get('blockHash', ''),
+                                    'scanTweak': scan_tweak,
+                                },
+                            )
+                        )
+
+        return tweaks
+
+
 class ElectrsRPCService(SocketRPCIndexService):
     """Electrs/Esplora Cake socket RPC service implementation"""
     
@@ -911,7 +969,9 @@ def create_service_instance(config: ServiceConfig, ignore_filter_mismatch: bool 
     service_name_lower = config.name.lower()
     
     if config.service_type == ServiceType.HTTP:
-        if 'electrum' in service_name_lower:
+        if 'silent' in service_name_lower and ('index' in service_name_lower or 'bitshala' in service_name_lower):
+            return SilentPayIndexerHTTPService(config)
+        elif 'electrum' in service_name_lower:
             return ElectrumServerService(config) # TODO
         elif 'blindbit' in service_name_lower:
             return TweakIndexHTTPService(config)

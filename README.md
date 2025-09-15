@@ -31,7 +31,7 @@ A Python tool for auditing Silent Payments indexer tweak services to determine w
 
 - **Multi-service support**: Audit multiple indexing services simultaneously
 - **Flexible connection methods**: Support for HTTP, RPC, socket-based RPC, and gRPC services
-- **Extensible architecture**: Easy to add new service implementations - blindbit-oracle, blindbit-grpc, esplora-cake, bitcoin-core, electrs, frigate supported
+- **Extensible architecture**: Easy to add new service implementations - blindbit-oracle, blindbit-grpc, esplora-cake, bitcoin-core, electrs, frigate, silent-pay-indexer supported
 - **Pairwise comparison analysis**: Compare specific service pairs with detailed matching statistics
 - **Range auditing**: Audit single blocks or ranges of blocks
 - **Detailed reporting**: Comprehensive results with statistics and comparisons
@@ -211,6 +211,19 @@ Frigate servers with JSON-RPC 2.0 blockchain.block.tweaks method support:
 }
 ```
 
+#### Silent Pay Indexer Services
+Bitshala Silent Pay Indexer with REST API support:
+```json
+{
+  "name": "silent-pay-indexer",
+  "service_type": "http",
+  "endpoint": "http://127.0.0.1:3000",
+  "active": true,
+  "timeout": 30,
+  "filter_spent": false
+}
+```
+
 #### Test Data Services
 Compare against canonical reference data stored locally:
 ```json
@@ -370,6 +383,36 @@ cd <src path>/frigate
 ./gradlew jpackage
 ./build/jpackage/Frigate.app/Contents/MacOS/frigate -n signet
 ```
+
+
+### Silent Pay Indexer (Bitshala) setup
+
+1) Clone and install deps
+   - git clone https://github.com/Bitshala-Incubator/silent-pay-indexer
+   - cd silent-pay-indexer && npm install
+
+2) Create config
+   - cp config/example.config.yaml config/config.yaml
+   - Edit config/config.yaml:
+     - Choose providerType: BITCOIN_CORE_RPC or ESPLORA
+     - Set network: regtest | testnet | mainnet
+     - For Bitcoin Core: set rpcHost, rpcPort, rpcUser, rpcPass
+     - For Esplora: set esplora.url and batchSize
+
+3) Run
+   - npm run start:dev
+   - Service will listen on app.port (default 80 in example; 3000 in e2e). Endpoints of interest:
+     - GET /transactions/height/:height?filterSpent=true|false
+     - GET /transactions/hash/:hash?filterSpent=true|false
+     - GET /silent-block/height/:height (binary)
+
+4) Analyze stats with this repo
+   - Ensure aiohttp is installed (it’s in requirements.txt)
+   - Example (signet 200000-200010):
+     python indexer_stats.py --base http://localhost:3000 --start 200000 --end 200010
+
+   - With spent filter:
+     python indexer_stats.py --base http://localhost:3000 --start 850000 --end 850003 --filter-spent
 
 ## Core Capabilities
 

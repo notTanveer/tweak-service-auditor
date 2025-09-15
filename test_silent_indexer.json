@@ -1,0 +1,13 @@
+{
+  "services": [
+    {
+      "name": "silent-pay-indexer",
+      "service_type": "http",
+      "endpoint": "http://127.0.0.1:3000",
+      "active": true,
+      "timeout": 30,
+      "filter_spent": false
+    }
+  ],
+  "service_pairs": []
+}

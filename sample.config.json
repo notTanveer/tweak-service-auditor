@@ -37,6 +37,14 @@
       "service_type": "socket_rpc",
       "endpoint": "127.0.0.1:57001",
       "active": true
+    },
+    {
+      "name": "silent-pay-indexer",
+      "service_type": "http",
+      "endpoint": "http://127.0.0.1:3000",
+      "active": true,
+      "timeout": 30,
+      "filter_spent": false
     }
   ],
   "service_pairs": [
@@ -62,6 +70,12 @@
       "name": "blindbit-vs-test",
       "service1": "blindbit",
       "service2": "test_data",
+      "active": false
+    },
+    {
+      "name": "indexer-vs-core",
+      "service1": "silent-pay-indexer",
+      "service2": "bitcoin",
       "active": false
     }
   ]
